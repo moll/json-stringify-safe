@@ -137,6 +137,41 @@ describe("Stringify", function() {
     replacer.args[3][1].must.equal("Bob")
   })
 
+  it("must preserve the original object inside a replacement root", function() {
+    var obj = {name: "Alice"}
+    var decycle = Sinon.spy()
+    function replacer(key, value) {
+      return key === "" ? {wrapped: value} : value
+    }
+
+    stringify(obj, replacer, 2, decycle).must.eql(jsonify({
+      wrapped: {name: "Alice"}
+    }))
+    decycle.callCount.must.equal(0)
+  })
+
+  it("must describe cycles relative to a replacement root object", function() {
+    var replacement = {name: "Alice"}
+    replacement.self = replacement
+    function replacer(key, value) {
+      return key === "" ? replacement : value
+    }
+
+    stringify({}, replacer, 2).must.eql(jsonify({
+      name: "Alice", self: "[Circular ~]"
+    }))
+  })
+
+  it("must describe cycles relative to a replacement root array", function() {
+    var replacement = []
+    replacement.push(replacement)
+    function replacer(key, value) {
+      return key === "" ? replacement : value
+    }
+
+    stringify({}, replacer, 2).must.eql(jsonify(["[Circular ~]"]))
+  })
+
   it("must call replacer after describing circular references", function() {
     var obj = {name: "Alice"}
     obj.self = obj
